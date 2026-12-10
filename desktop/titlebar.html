@@ -34,12 +34,50 @@
         font-weight: 600;
         letter-spacing: 0.2px;
       }
+      /* the Update button, shown when a new version of the app is ready */
+      #update {
+        display: none;
+        margin-left: 10px;
+        padding: 3px 10px;
+        border: 0;
+        border-radius: 6px;
+        background: #f5c542;
+        color: #242327;
+        font: 600 12px "Segoe UI", system-ui, sans-serif;
+        cursor: pointer;
+        -webkit-app-region: no-drag;
+      }
+      #update:hover {
+        background: #ffd65c;
+      }
+      #status {
+        margin-left: 10px;
+        color: #9b9a97;
+        font-size: 12px;
+        font-weight: 400;
+      }
     </style>
   </head>
   <body>
     <div class="bar">
       <img src="build/icon.png" alt="" />
       <span>Zakker</span>
+      <span id="status"></span>
+      <button id="update" title="Restart Zakker on the new version">Update</button>
     </div>
+    <script>
+      const btn = document.getElementById("update");
+      const status = document.getElementById("status");
+      btn.onclick = () => {
+        btn.disabled = true;
+        btn.textContent = "Updating…";
+        window.zakker.installUpdate();
+      };
+      window.zakker?.onUpdate(({ state, percent, version }) => {
+        status.textContent = state === "downloading" ? `Downloading update ${percent}%` : "";
+        btn.style.display = state === "ready" ? "inline-block" : "none";
+        if (state === "ready") btn.textContent = `Update to ${version}`;
+      });
+    </script>
   </body>
 </html>

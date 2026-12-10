@@ -48,11 +48,17 @@ jobs:
         with:
           node-version: 24
       - run: npm install --no-audit --no-fund
+      # same number as the release tag, so installed apps see a newer version and update
+      - run: npm pkg set version=1.0.${{ github.run_number }}
       - run: npm run dist
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: desktop/dist/Zakker-Setup.exe
+          # latest.yml + blockmap let the installed app update itself (electron-updater)
+          path: |
+            desktop/dist/Zakker-Setup.exe
+            desktop/dist/Zakker-Setup.exe.blockmap
+            desktop/dist/latest.yml
 
   publish:
     needs: [android, windows]
@@ -66,7 +72,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v1.0.${{ github.run_number }}"
-          gh release create "$TAG" Zakker.apk Zakker-Setup.exe \
+          gh release create "$TAG" Zakker.apk Zakker-Setup.exe Zakker-Setup.exe.blockmap latest.yml \
             --repo "${{ github.repository }}" \
             --title "Zakker $TAG" \
             --notes "Windows installer and Android APK, built on $(date -u +%Y-%m-%d)." \
