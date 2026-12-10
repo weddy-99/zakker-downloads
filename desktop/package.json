@@ -1,0 +1,30 @@
+{
+  "name": "zakker-desktop",
+  "productName": "Zakker",
+  "version": "1.0.0",
+  "description": "Zakker for Windows",
+  "main": "main.js",
+  "author": "Tarek Fathy",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "app.zakker.desktop",
+    "productName": "Zakker",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "package.json"],
+    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Zakker-Setup.exe",
+      "shortcutName": "Zakker"
+    }
+  }
+}
