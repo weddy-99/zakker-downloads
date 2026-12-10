@@ -1,29 +1,55 @@
 // Zakker for Windows: a small window that opens the live site.
-const { app, BrowserWindow, shell } = require("electron");
+const path = require("path");
+const { app, BrowserWindow, WebContentsView, shell } = require("electron");
 
 const APP_URL = process.env.ZAKKER_URL || "https://zakker-one.vercel.app";
 const ALLOWED = [new URL(APP_URL).host, "clerk.accounts.dev", "clerk.com", "accounts.google.com", "github.com"];
 
+const BG = "#242327";
+const BAR_HEIGHT = 36;
+
 function createWindow() {
+  // No white Windows title bar: our own dark bar (titlebar.html) with the
+  // system's minimize / maximize / close buttons drawn on top in our colours.
   const win = new BrowserWindow({
     width: 1280,
     height: 820,
     minWidth: 380,
-    backgroundColor: "#242327",
-    autoHideMenuBar: true,
+    backgroundColor: BG,
     title: "Zakker",
+    icon: path.join(__dirname, "build", "icon.png"),
+    titleBarStyle: "hidden",
+    titleBarOverlay: { color: BG, symbolColor: "#e8e6e3", height: BAR_HEIGHT },
     webPreferences: { contextIsolation: true, sandbox: true },
   });
+  win.loadFile(path.join(__dirname, "titlebar.html"));
+
+  // The site itself sits under the bar.
+  const site = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true } });
+  site.setBackgroundColor(BG);
+  win.contentView.addChildView(site);
+  const fit = () => {
+    const [width, height] = win.getContentSize();
+    site.setBounds({ x: 0, y: BAR_HEIGHT, width, height: Math.max(0, height - BAR_HEIGHT) });
+  };
+  fit();
+  win.on("resize", fit);
+  win.on("maximize", fit);
+  win.on("unmaximize", fit);
 
   // Keep sign-in pages inside the app, open everything else in the browser.
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  site.webContents.setWindowOpenHandler(({ url }) => {
     const host = new URL(url).host;
     if (ALLOWED.some((h) => host === h || host.endsWith("." + h))) return { action: "allow" };
     shell.openExternal(url);
     return { action: "deny" };
   });
 
-  win.loadURL(APP_URL);
+  // Keep the taskbar name as "Zakker" plus the page, like the browser tab.
+  site.webContents.on("page-title-updated", (_e, t) => win.setTitle(t || "Zakker"));
+
+  site.webContents.loadURL(APP_URL);
+  return win;
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
