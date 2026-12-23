@@ -1,6 +1,6 @@
 // Zakker for Windows: a small window that opens the live site.
 const path = require("path");
-const { app, BrowserWindow, WebContentsView, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, WebContentsView, shell } = require("electron");
 const { autoUpdater } = require("electron-updater");
 
 const APP_URL = process.env.ZAKKER_URL || "https://zakker.online";
@@ -86,25 +86,50 @@ function createWindow() {
   });
 
   site.webContents.loadURL(APP_URL).catch(() => {}); // told above
-  return win;
+  return { win, site };
 }
 
 // Updates of the app itself are published as GitHub releases of zakker-downloads.
-// A new version downloads in the background, then the bar shows an Update button
+// A new version downloads in the background, then the bar and the Me tab show a button
 // that restarts Zakker on it. (Website changes show up on their own, no update needed.)
-function setupUpdates(win) {
-  if (!app.isPackaged) return;
-  const tell = (state, extra) => win.webContents.send("update", { state, ...extra });
+// state: idle, checking, latest, downloading, ready or failed. `next` is the new version.
+function setupUpdates({ win, site }) {
+  let update = { state: "idle", version: app.getVersion() };
+  const tell = (state, extra) => {
+    update = { state, version: app.getVersion(), ...extra };
+    for (const { webContents } of [win, site]) if (!webContents.isDestroyed()) webContents.send("update", update);
+  };
+  let next = "";
   autoUpdater.autoDownload = true;
-  autoUpdater.on("download-progress", (p) => tell("downloading", { percent: Math.round(p.percent) }));
-  autoUpdater.on("update-downloaded", (info) => tell("ready", { version: info.version }));
-  autoUpdater.on("error", () => tell("idle"));
-  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  autoUpdater.on("update-available", (info) => {
+    next = info.version;
+    tell("downloading", { next, percent: 0 });
+  });
+  autoUpdater.on("update-not-available", () => tell("latest"));
+  autoUpdater.on("download-progress", (p) => tell("downloading", { next, percent: Math.round(p.percent) }));
+  autoUpdater.on("update-downloaded", (info) => tell("ready", { next: info.version }));
+  autoUpdater.on("error", () => tell("failed"));
+
+  const check = async () => {
+    if (["checking", "downloading", "ready"].includes(update.state)) return;
+    tell("checking");
+    // An error is told above. Nothing at all comes back when this is not the installed app.
+    const result = await autoUpdater.checkForUpdates().catch(() => null);
+    if (!result && update.state === "checking") tell("idle");
+  };
+  const install = () => {
+    if (update.state === "ready") autoUpdater.quitAndInstall(true, true); // silent, then opens Zakker again
+  };
   win.webContents.once("did-finish-load", check);
   setInterval(check, 30 * 60 * 1000);
+
+  win.webContents.ipc.on("install-update", install);
+  // Sign-in pages of others open in the same place: only our own site may ask.
+  const ours = (e) => e.senderFrame?.origin === new URL(APP_URL).origin;
+  site.webContents.ipc.handle("update-state", (e) => (ours(e) ? update : null));
+  site.webContents.ipc.on("check-update", (e) => void (ours(e) && check()));
+  site.webContents.ipc.on("install-update", (e) => ours(e) && install());
 }
-// silent install, then open Zakker again
-ipcMain.on("install-update", () => autoUpdater.quitAndInstall(true, true));
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.whenReady().then(() => setupUpdates(createWindow()));

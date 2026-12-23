@@ -1,5 +1,17 @@
-// Runs beside the site. Tells the window which colour the page has, for the title bar.
-const { ipcRenderer } = require("electron");
+// Runs beside the site. Tells the window which colour the page has, for the title bar,
+// and lets the Me tab show the version of the app and update it (see setupUpdates in main.js).
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("zakkerApp", {
+  onUpdate: (cb) => {
+    const listen = (_e, update) => cb(update);
+    ipcRenderer.on("update", listen);
+    ipcRenderer.invoke("update-state").then((update) => update && cb(update));
+    return () => void ipcRenderer.off("update", listen);
+  },
+  check: () => ipcRenderer.send("check-update"),
+  install: () => ipcRenderer.send("install-update"),
+});
 
 let last = "";
 let waiting = false;

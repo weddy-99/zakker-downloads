@@ -75,10 +75,10 @@
         document.documentElement.style.background = document.body.style.background = color;
         document.body.style.color = ink;
       });
-      window.zakker?.onUpdate(({ state, percent, version }) => {
+      window.zakker?.onUpdate(({ state, percent, next }) => {
         status.textContent = state === "downloading" ? `Downloading update ${percent}%` : "";
         btn.style.display = state === "ready" ? "inline-block" : "none";
-        if (state === "ready") btn.textContent = `Update to ${version}`;
+        if (state === "ready") btn.textContent = `Update to ${next}`;
       });
     </script>
   </body>
