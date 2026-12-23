@@ -21,7 +21,7 @@
     "appId": "app.zakker.desktop",
     "productName": "Zakker",
     "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "preload.js", "titlebar.html", "offline.html", "build/icon.png", "package.json"],
+    "files": ["main.js", "preload.js", "site.js", "titlebar.html", "offline.html", "build/icon.png", "package.json"],
     "publish": [{ "provider": "github", "owner": "weddy-99", "repo": "zakker-downloads" }],
     "win": { "target": "nsis", "icon": "build/icon.png" },
     "nsis": {

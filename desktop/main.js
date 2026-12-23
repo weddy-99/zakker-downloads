@@ -6,27 +6,35 @@ const { autoUpdater } = require("electron-updater");
 const APP_URL = process.env.ZAKKER_URL || "https://zakker.online";
 const ALLOWED = [new URL(APP_URL).host, "clerk.accounts.dev", "clerk.com", "accounts.google.com", "github.com"];
 
-const BG = "#242327";
+const BG = "#141317";
 const BAR_HEIGHT = 36;
 
+// Scrollbars float over the page and fade away, instead of a strip along its edge.
+app.commandLine.appendSwitch("enable-features", "FluentOverlayScrollbar");
+
+const lightOn = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b < 140;
+
 function createWindow() {
-  // No white Windows title bar: our own dark bar (titlebar.html) with the
-  // system's minimize / maximize / close buttons drawn on top in our colours.
+  // No white Windows title bar: our own bar (titlebar.html) in the colour of the page, so
+  // the two are one piece, with the system's window buttons drawn on top.
   const win = new BrowserWindow({
     width: 1280,
     height: 820,
     minWidth: 380,
     backgroundColor: BG,
+    accentColor: BG, // the thin line Windows draws around a window
     title: "Zakker",
     icon: path.join(__dirname, "build", "icon.png"),
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: BG, symbolColor: "#e8e6e3", height: BAR_HEIGHT },
+    titleBarOverlay: { color: BG, symbolColor: "#f6f4ef", height: BAR_HEIGHT },
     webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, "preload.js") },
   });
   win.loadFile(path.join(__dirname, "titlebar.html"));
 
   // The site itself sits under the bar.
-  const site = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true } });
+  const site = new WebContentsView({
+    webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, "site.js") },
+  });
   site.setBackgroundColor(BG);
   win.contentView.addChildView(site);
   const fit = () => {
@@ -37,6 +45,29 @@ function createWindow() {
   win.on("resize", fit);
   win.on("maximize", fit);
   win.on("unmaximize", fit);
+
+  // Another theme in the planner: the whole window takes its colour.
+  const paint = (rgb) => {
+    const color = "#" + rgb.map((n) => n.toString(16).padStart(2, "0")).join("");
+    const ink = lightOn(rgb) ? "#f6f4ef" : "#1b1922";
+    win.setBackgroundColor(color);
+    site.setBackgroundColor(color);
+    if (process.platform === "win32") win.setAccentColor(color);
+    win.setTitleBarOverlay({ color, symbolColor: ink, height: BAR_HEIGHT });
+    win.webContents.send("colour", { color, ink });
+  };
+  let rgb = [20, 19, 23];
+  site.webContents.ipc.on("colour", (_e, next) => {
+    if (!Array.isArray(next) || next.length !== 3 || !next.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) return;
+    rgb = next;
+    paint(rgb);
+  });
+  win.webContents.on("did-finish-load", () => paint(rgb));
+
+  // A grey that can be seen on the dark themes and on the light one.
+  site.webContents.on("dom-ready", () => {
+    site.webContents.insertCSS(":root { scrollbar-color: rgb(136 136 144 / 75%) transparent; }").catch(() => {});
+  });
 
   // Keep sign-in pages inside the app, open everything else in the browser.
   site.webContents.setWindowOpenHandler(({ url }) => {
