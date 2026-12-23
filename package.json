@@ -2,7 +2,7 @@
   "name": "zakker-apps",
   "private": true,
   "version": "1.0.0",
-  "description": "Zakker apps for Android and Windows. They open https://zakker-one.vercel.app.",
+  "description": "Zakker apps for Android and Windows. They open https://zakker.online.",
   "dependencies": {
     "@capacitor/android": "^9.1.1",
     "@capacitor/core": "^9.1.1",

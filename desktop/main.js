@@ -3,7 +3,7 @@ const path = require("path");
 const { app, BrowserWindow, WebContentsView, ipcMain, shell } = require("electron");
 const { autoUpdater } = require("electron-updater");
 
-const APP_URL = process.env.ZAKKER_URL || "https://zakker-one.vercel.app";
+const APP_URL = process.env.ZAKKER_URL || "https://zakker.online";
 const ALLOWED = [new URL(APP_URL).host, "clerk.accounts.dev", "clerk.com", "accounts.google.com", "github.com"];
 
 const BG = "#242327";
@@ -49,7 +49,12 @@ function createWindow() {
   // Keep the taskbar name as "Zakker" plus the page, like the browser tab.
   site.webContents.on("page-title-updated", (_e, t) => win.setTitle(t || "Zakker"));
 
-  site.webContents.loadURL(APP_URL);
+  // No connection: our own page with a button, not an empty window. -3 is a load that was replaced by another.
+  site.webContents.on("did-fail-load", (_e, code, _text, _url, isMainFrame) => {
+    if (isMainFrame && code !== -3) site.webContents.loadFile(path.join(__dirname, "offline.html"));
+  });
+
+  site.webContents.loadURL(APP_URL).catch(() => {}); // told above
   return win;
 }
 
